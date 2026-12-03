@@ -18,7 +18,7 @@ The main domain entities are:
 - MySQL 8.4
 - Maven
 - Docker
-- JUnit 5
+- JUnit Jupiter (Spring Boot-managed version)
 - Mockito
 - Testcontainers
 - ArchUnit
@@ -30,8 +30,13 @@ The main domain entities are:
 - Maintain separation of concerns.
 - Controllers must delegate business logic
   to services.
+- Controllers must not access repositories
+  directly.
 - Services must manage business logic.
+- Services must not depend on controllers.
 - Repositories must handle data access.
+- Repositories must not depend on services
+  or controllers.
 - Avoid circular dependencies.
 - Follow SOLID principles.
 
@@ -77,7 +82,11 @@ The main domain entities are:
 
 ## 8. Testing Standards
 
-- Use JUnit 5 and Mockito for unit tests.
+- Use JUnit Jupiter and Mockito for unit tests.
+- Use Spring Boot-managed testing dependencies
+  unless explicitly approved otherwise.
+- Verify resolved testing dependency versions
+  during project setup.
 - Use Testcontainers for database
   integration tests where appropriate.
 - Use ArchUnit for architecture tests.
