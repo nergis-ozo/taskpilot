@@ -1,2 +1,10 @@
 # Environment variables and secrets
 .env
+
+# Maven build output
+target/
+
+# IDE files
+.idea/
+*.iml
+.vscode/

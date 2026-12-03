@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: taskpilot
+
+  # Database connection is provided via environment variables only.
+  # No defaults are defined so that no credentials are stored in the repository.
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+  # Strict request contract: unknown JSON properties are rejected.
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
