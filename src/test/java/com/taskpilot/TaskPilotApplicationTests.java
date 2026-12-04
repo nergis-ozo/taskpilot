@@ -64,8 +64,10 @@ class TaskPilotApplicationTests {
     }
 
     @Test
-    void flywayIsInitializedWithoutMigrations() {
-        assertThat(flyway.info().applied()).isEmpty();
+    void flywayAppliesAllMigrations() {
+        assertThat(flyway.info().applied())
+                .extracting(migration -> migration.getVersion().getVersion())
+                .containsExactly("1", "2", "3");
         assertThat(flyway.info().pending()).isEmpty();
     }
 
