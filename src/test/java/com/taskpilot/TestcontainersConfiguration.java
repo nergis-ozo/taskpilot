@@ -12,7 +12,7 @@ import org.testcontainers.utility.DockerImageName;
  * environment-based datasource configuration via {@link ServiceConnection}.
  */
 @TestConfiguration(proxyBeanMethods = false)
-class TestcontainersConfiguration {
+public class TestcontainersConfiguration {
 
     static final String MYSQL_IMAGE = "mysql:8.4";
 

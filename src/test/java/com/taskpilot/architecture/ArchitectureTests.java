@@ -19,6 +19,8 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.library.dependencies.SliceAssignment;
 import com.tngtech.archunit.library.dependencies.SliceIdentifier;
 import jakarta.annotation.Resource;
+import jakarta.persistence.Entity;
+import jakarta.persistence.MappedSuperclass;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -73,6 +75,31 @@ class ArchitectureTests {
                     annotatedWithTransactional().or(containAnyMethodsThat(TRANSACTIONAL_ANNOTATION))))
             .because("transaction boundaries are managed at the service layer");
 
+    /** AR-4 */
+    static final ArchRule DOMAIN_DOES_NOT_DEPEND_ON_OTHER_LAYERS = noClasses()
+            .that().resideInAPackage(ROOT_PACKAGE + ".domain..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    ROOT_PACKAGE + ".dto..",
+                    ROOT_PACKAGE + ".service..",
+                    ROOT_PACKAGE + ".controller..",
+                    ROOT_PACKAGE + ".mapper..",
+                    ROOT_PACKAGE + ".repository..")
+            .because("the domain model must stay independent of the other layers");
+
+    /** AR-8, entity part */
+    static final ArchRule PERSISTENT_TYPES_RESIDE_IN_DOMAIN = classes()
+            .that().areAnnotatedWith(Entity.class)
+            .or().areAnnotatedWith(MappedSuperclass.class)
+            .should().resideInAPackage(ROOT_PACKAGE + ".domain..")
+            .because("JPA entities belong to the domain layer");
+
+    /** AR-8, repository part */
+    static final ArchRule REPOSITORIES_RESIDE_IN_REPOSITORY_PACKAGE = classes()
+            .that().areAssignableTo(org.springframework.data.repository.Repository.class)
+            .or().areAnnotatedWith(org.springframework.stereotype.Repository.class)
+            .should().resideInAPackage(ROOT_PACKAGE + ".repository..")
+            .because("data access belongs to the repository layer");
+
     private static final JavaClasses PRODUCTION_CLASSES = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages(ROOT_PACKAGE);
@@ -95,6 +122,21 @@ class ArchitectureTests {
     @Test
     void transactionsAreDeclaredOnlyInServices() {
         TRANSACTIONS_ARE_DECLARED_ONLY_IN_SERVICES.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void domainDoesNotDependOnOtherLayers() {
+        DOMAIN_DOES_NOT_DEPEND_ON_OTHER_LAYERS.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void persistentTypesResideInDomain() {
+        PERSISTENT_TYPES_RESIDE_IN_DOMAIN.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void repositoriesResideInRepositoryPackage() {
+        REPOSITORIES_RESIDE_IN_REPOSITORY_PACKAGE.check(PRODUCTION_CLASSES);
     }
 
     private static DescribedPredicate<JavaClass> annotatedWithTransactional() {

@@ -79,6 +79,11 @@ class TaskPilotApplicationTests {
     }
 
     @Test
+    void hibernateUsesUtcForJdbcTimestamps() {
+        assertThat(entityManagerFactory.getProperties()).containsEntry("hibernate.jdbc.time_zone", "UTC");
+    }
+
+    @Test
     void openSessionInViewIsDisabled() {
         assertThat(context.getBeanNamesForType(OpenEntityManagerInViewInterceptor.class)).isEmpty();
     }
