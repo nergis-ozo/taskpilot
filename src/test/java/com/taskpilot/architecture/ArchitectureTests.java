@@ -2,6 +2,8 @@ package com.taskpilot.architecture;
 
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.containAnyFieldsThat;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.containAnyMethodsThat;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage;
 import static com.tngtech.archunit.core.domain.properties.CanBeAnnotated.Predicates.annotatedWith;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -25,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.ControllerAdvice;
 
 class ArchitectureTests {
 
@@ -100,6 +103,20 @@ class ArchitectureTests {
             .should().resideInAPackage(ROOT_PACKAGE + ".repository..")
             .because("data access belongs to the repository layer");
 
+    /** AR-8, controller advice part */
+    static final ArchRule CONTROLLER_ADVICE_RESIDES_IN_EXCEPTION_PACKAGE = classes()
+            .that().areAnnotatedWith(ControllerAdvice.class)
+            .or().areMetaAnnotatedWith(ControllerAdvice.class)
+            .should().resideInAPackage(ROOT_PACKAGE + ".exception..")
+            .because("centralized exception handling belongs to the exception package");
+
+    /** AR-3 */
+    static final ArchRule DTOS_DO_NOT_DEPEND_ON_OTHER_PROJECT_PACKAGES = noClasses()
+            .that().resideInAPackage(ROOT_PACKAGE + ".dto..")
+            .should().dependOnClassesThat(resideInAPackage(ROOT_PACKAGE + "..")
+                    .and(resideOutsideOfPackage(ROOT_PACKAGE + ".dto..")))
+            .because("the API contract must stay independent of the other project packages");
+
     private static final JavaClasses PRODUCTION_CLASSES = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages(ROOT_PACKAGE);
@@ -137,6 +154,16 @@ class ArchitectureTests {
     @Test
     void repositoriesResideInRepositoryPackage() {
         REPOSITORIES_RESIDE_IN_REPOSITORY_PACKAGE.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void controllerAdviceResidesInExceptionPackage() {
+        CONTROLLER_ADVICE_RESIDES_IN_EXCEPTION_PACKAGE.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void dtosDoNotDependOnOtherProjectPackages() {
+        DTOS_DO_NOT_DEPEND_ON_OTHER_PROJECT_PACKAGES.check(PRODUCTION_CLASSES);
     }
 
     private static DescribedPredicate<JavaClass> annotatedWithTransactional() {

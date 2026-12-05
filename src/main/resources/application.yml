@@ -18,7 +18,19 @@ spring:
         jdbc:
           time_zone: UTC
 
+  # API messages, including Bean Validation messages, are always English,
+  # whatever the server's default locale or the request's Accept-Language.
+  web:
+    locale: en
+    locale-resolver: fixed
+
   # Strict request contract: unknown JSON properties are rejected.
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+
+# Hibernate logs database error messages at WARN. Those messages can contain
+# rejected values, such as a duplicate email address, so they are not logged.
+logging:
+  level:
+    org.hibernate.orm.jdbc.error: ERROR
