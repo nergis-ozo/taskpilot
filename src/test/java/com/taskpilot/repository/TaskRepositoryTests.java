@@ -7,6 +7,8 @@ import com.taskpilot.domain.Project;
 import com.taskpilot.domain.Task;
 import com.taskpilot.domain.TaskStatus;
 import com.taskpilot.domain.User;
+import com.taskpilot.dto.TaskResponse;
+import com.taskpilot.mapper.TaskMapper;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
 import java.util.Optional;
@@ -177,6 +179,33 @@ class TaskRepositoryTests {
         touchRelationships(List.of(task));
 
         assertThat(task.getAssignee().getName()).isEqualTo("User 1");
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+    }
+
+    @Test
+    void mappingAFilteredPageToResponsesAddsNoStatement() {
+        Page<Task> page = filter(null, null, PageRequest.of(0, 3, Sort.by("id")));
+        long queryStatements = statistics.getPrepareStatementCount();
+
+        List<TaskResponse> responses = page.getContent().stream().map(TaskMapper::toResponse).toList();
+
+        assertThat(responses).extracting(TaskResponse::title).containsExactly("T-a", "T-b", "T-c");
+        assertThat(responses).extracting(response -> response.assignee() == null ? null : response.assignee().name())
+                .containsExactly("User 1", null, "User 2");
+        assertThat(responses).extracting(response -> response.project().name()).containsOnly("Project 1");
+        assertThat(queryStatements).isEqualTo(2);
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(queryStatements);
+    }
+
+    @Test
+    void mappingATaskFoundByIdAddsNoStatement() {
+        Task task = taskRepository.findById(taskC.getId()).orElseThrow();
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+
+        TaskResponse response = TaskMapper.toResponse(task);
+
+        assertThat(response.project().name()).isEqualTo("Project 1");
+        assertThat(response.assignee().name()).isEqualTo("User 2");
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
     }
 
