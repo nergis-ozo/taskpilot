@@ -95,6 +95,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(ex, new HttpHeaders(), HttpStatus.CONFLICT, ex.getMessage(), null, request);
     }
 
+    /** Same response as a parameter of the wrong type: the parameter name, never its value. */
+    @ExceptionHandler(InvalidRequestParameterException.class)
+    public ResponseEntity<Object> handleInvalidRequestParameter(
+            InvalidRequestParameterException ex, WebRequest request) {
+        List<FieldErrorDetail> errors = List.of(new FieldErrorDetail(ex.getParameterName(), INVALID_VALUE));
+        return problem(ex, new HttpHeaders(), HttpStatus.BAD_REQUEST, INVALID_PARAMETER, errors, request);
+    }
+
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Object> handleConstraintViolation(ConstraintViolationException ex, WebRequest request) {
         List<FieldErrorDetail> errors = ex.getConstraintViolations().stream()

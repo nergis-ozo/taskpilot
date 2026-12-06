@@ -7,6 +7,7 @@ import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsid
 import static com.tngtech.archunit.core.domain.properties.CanBeAnnotated.Predicates.annotatedWith;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.taskpilot.TaskPilotApplication;
@@ -26,6 +27,7 @@ import jakarta.persistence.MappedSuperclass;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 
@@ -117,6 +119,44 @@ class ArchitectureTests {
                     .and(resideOutsideOfPackage(ROOT_PACKAGE + ".dto..")))
             .because("the API contract must stay independent of the other project packages");
 
+    /** AR-1 */
+    static final ArchRule LAYERS_ARE_ACCESSED_ONLY_AS_APPROVED = layeredArchitecture()
+            .consideringAllDependencies()
+            .layer("Controller").definedBy(ROOT_PACKAGE + ".controller..")
+            .layer("Service").definedBy(ROOT_PACKAGE + ".service..")
+            .layer("Repository").definedBy(ROOT_PACKAGE + ".repository..")
+            .layer("Mapper").definedBy(ROOT_PACKAGE + ".mapper..")
+            .layer("Domain").definedBy(ROOT_PACKAGE + ".domain..")
+            .layer("Dto").definedBy(ROOT_PACKAGE + ".dto..")
+            .layer("Exception").definedBy(ROOT_PACKAGE + ".exception..")
+            .whereLayer("Controller").mayNotBeAccessedByAnyLayer()
+            .whereLayer("Service").mayOnlyBeAccessedByLayers("Controller")
+            .whereLayer("Repository").mayOnlyBeAccessedByLayers("Service")
+            .whereLayer("Mapper").mayOnlyBeAccessedByLayers("Service")
+            .whereLayer("Domain").mayOnlyBeAccessedByLayers("Service", "Repository", "Mapper")
+            .whereLayer("Dto").mayOnlyBeAccessedByLayers("Controller", "Service", "Mapper")
+            .whereLayer("Exception").mayOnlyBeAccessedByLayers("Service", "Controller")
+            .because("each layer may only be used by the layers above it");
+
+    /** AR-2, including direct persistence, Spring Data and JDBC access */
+    static final ArchRule CONTROLLERS_USE_ONLY_SERVICES_AND_DTOS = noClasses()
+            .that().resideInAPackage(ROOT_PACKAGE + ".controller..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    ROOT_PACKAGE + ".domain..",
+                    ROOT_PACKAGE + ".repository..",
+                    ROOT_PACKAGE + ".mapper..",
+                    "jakarta.persistence..",
+                    "org.springframework.data..",
+                    "org.springframework.jdbc..")
+            .because("controllers delegate to services, exchange only DTOs and never access data directly");
+
+    /** AR-8, controller part */
+    static final ArchRule CONTROLLERS_RESIDE_IN_CONTROLLER_PACKAGE = classes()
+            .that().areAnnotatedWith(Controller.class)
+            .or().areMetaAnnotatedWith(Controller.class)
+            .should().resideInAPackage(ROOT_PACKAGE + ".controller..")
+            .because("HTTP endpoints belong to the controller layer");
+
     private static final JavaClasses PRODUCTION_CLASSES = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages(ROOT_PACKAGE);
@@ -164,6 +204,21 @@ class ArchitectureTests {
     @Test
     void dtosDoNotDependOnOtherProjectPackages() {
         DTOS_DO_NOT_DEPEND_ON_OTHER_PROJECT_PACKAGES.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void layersAreAccessedOnlyAsApproved() {
+        LAYERS_ARE_ACCESSED_ONLY_AS_APPROVED.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void controllersUseOnlyServicesAndDtos() {
+        CONTROLLERS_USE_ONLY_SERVICES_AND_DTOS.check(PRODUCTION_CLASSES);
+    }
+
+    @Test
+    void controllersResideInControllerPackage() {
+        CONTROLLERS_RESIDE_IN_CONTROLLER_PACKAGE.check(PRODUCTION_CLASSES);
     }
 
     private static DescribedPredicate<JavaClass> annotatedWithTransactional() {

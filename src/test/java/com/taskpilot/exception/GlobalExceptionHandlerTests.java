@@ -66,9 +66,10 @@ import tools.jackson.databind.json.JsonMapper;
  * Verifies the error responses of {@link GlobalExceptionHandler} through a
  * test-only controller. The controller is a nested class of this test, so
  * Spring Boot's test type filter keeps it out of every component scan; it is
- * registered here only through {@code @Import}.
+ * registered here only through {@code @Import}. The slice is limited to that
+ * controller, so production controllers and their services stay out.
  */
-@WebMvcTest
+@WebMvcTest(controllers = GlobalExceptionHandlerTests.ProbeController.class)
 @Import(GlobalExceptionHandlerTests.ProbeController.class)
 @ExtendWith(OutputCaptureExtension.class)
 class GlobalExceptionHandlerTests {
