@@ -1,0 +1,700 @@
+{
+  "info": {
+    "name": "TaskPilot API",
+    "description": "REST API for TaskPilot (users, projects, tasks). No authentication.\n\nRun the folders top to bottom: Users -> Projects -> Tasks. The create requests store the returned id in the collection variables userId, projectId and taskId, which later requests use.\n\nErrors are RFC 9457 problem responses (application/problem+json). Request bodies are strict: unknown JSON properties are rejected with 400, and ids in bodies must be JSON integers. List endpoints accept optional page (default 0) and size (default 20, max 100); results are sorted by id ascending.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "userId", "value": "", "type": "string" },
+    { "key": "projectId", "value": "", "type": "string" },
+    { "key": "taskId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Create User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"userId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ada Lovelace\",\n  \"email\": \"ada@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "users" ]
+            },
+            "description": "Creates a user. name: required, max 100 characters. email: required, valid email, max 255 characters, unique.\n\nReturns 201 with a relative Location header (/api/v1/users/{id}). 400 on validation errors or unknown fields, 409 if the email is already in use. The test script stores the returned id in userId."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [ { "key": "Content-Type", "value": "application/json" } ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Ada Lovelace\",\n  \"email\": \"ada@example.com\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "users" ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                { "key": "Location", "value": "/api/v1/users/1" },
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"id\": 1,\n  \"name\": \"Ada Lovelace\",\n  \"email\": \"ada@example.com\",\n  \"createdAt\": \"2026-01-15T09:30:00.123456Z\",\n  \"updatedAt\": \"2026-01-15T09:30:00.123456Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users?page=0&size=20",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "users" ],
+              "query": [
+                { "key": "page", "value": "0", "description": "Optional. Zero-based page number; missing or negative becomes 0." },
+                { "key": "size", "value": "20", "description": "Optional. Page size; missing or nonpositive becomes 20, values above 100 become 100." }
+              ]
+            },
+            "description": "Returns one page of users, sorted by id ascending. Returns 200 with a page object (content, page, size, totalElements, totalPages)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users?page=0&size=20",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "users" ],
+                  "query": [
+                    { "key": "page", "value": "0" },
+                    { "key": "size", "value": "20" }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [ { "key": "Content-Type", "value": "application/json" } ],
+              "body": "{\n  \"content\": [\n    {\n      \"id\": 1,\n      \"name\": \"Ada Lovelace\",\n      \"email\": \"ada@example.com\",\n      \"createdAt\": \"2026-01-15T09:30:00.123456Z\",\n      \"updatedAt\": \"2026-01-15T09:30:00.123456Z\"\n    }\n  ],\n  \"page\": 0,\n  \"size\": 20,\n  \"totalElements\": 1,\n  \"totalPages\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "users", "{{userId}}" ]
+            },
+            "description": "Returns the user with the given id. 200 on success, 404 if the user does not exist, 400 if the id is not a positive number."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "users", "{{userId}}" ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [ { "key": "Content-Type", "value": "application/json" } ],
+              "body": "{\n  \"id\": 1,\n  \"name\": \"Ada Lovelace\",\n  \"email\": \"ada@example.com\",\n  \"createdAt\": \"2026-01-15T09:30:00.123456Z\",\n  \"updatedAt\": \"2026-01-15T09:30:00.123456Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PUT",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ada King\",\n  \"email\": \"ada.king@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "users", "{{userId}}" ]
+            },
+            "description": "Replaces name and email of the user. Same validation as Create User. 200 on success, 400 on validation errors, 404 if the user does not exist, 409 if the email is used by another user."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [ { "key": "Content-Type", "value": "application/json" } ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Ada King\",\n  \"email\": \"ada.king@example.com\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "users", "{{userId}}" ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [ { "key": "Content-Type", "value": "application/json" } ],
+              "body": "{\n  \"id\": 1,\n  \"name\": \"Ada King\",\n  \"email\": \"ada.king@example.com\",\n  \"createdAt\": \"2026-01-15T09:30:00.123456Z\",\n  \"updatedAt\": \"2026-01-15T09:35:12.654321Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Projects",
+      "item": [
+        {
+          "name": "Create Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"projectId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Website Relaunch\",\n  \"description\": \"Redesign and relaunch the company website\",\n  \"ownerId\": {{userId}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/projects",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "projects" ]
+            },
+            "description": "Creates a project. name: required, max 150 characters. description: optional, max 2000 characters. ownerId: required, positive JSON integer of an existing user.\n\nReturns 201 with a relative Location header (/api/v1/projects/{id}). 400 on validation errors or unknown fields, 404 if the owner does not exist. The test script stores the returned id in projectId."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [ { "key": "Content-Type", "value": "application/json" } ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Website Relaunch\",\n  \"description\": \"Redesign and relaunch the company website\",\n  \"ownerId\": {{userId}}\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/projects",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "projects" ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                { "key": "Location", "value": "/api/v1/projects/1" },
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"id\": 1,\n  \"name\": \"Website Relaunch\",\n  \"description\": \"Redesign and relaunch the company website\",\n  \"owner\": {\n    \"id\": 1,\n    \"name\": \"Ada King\"\n  },\n  \"createdAt\": \"2026-01-15T09:40:00.000001Z\",\n  \"updatedAt\": \"2026-01-15T09:40:00.000001Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "List Projects",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/projects?page=0&size=20",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "projects" ],
+              "query": [
+                { "key": "page", "value": "0", "description": "Optional. Zero-based page number; missing or negative becomes 0." },
+                { "key": "size", "value": "20", "description": "Optional. Page size; missing or nonpositive becomes 20, values above 100 become 100." }
+              ]
+            },
+            "description": "Returns one page of projects, sorted by id ascending. Returns 200 with a page object (content, page, size, totalElements, totalPages)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/projects?page=0&size=20",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "projects" ],
+                  "query": [
+                    { "key": "page", "value": "0" },
+                    { "key": "size", "value": "20" }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [ { "key": "Content-Type", "value": "application/json" } ],
+              "body": "{\n  \"content\": [\n    {\n      \"id\": 1,\n      \"name\": \"Website Relaunch\",\n      \"description\": \"Redesign and relaunch the company website\",\n      \"owner\": {\n        \"id\": 1,\n        \"name\": \"Ada King\"\n      },\n      \"createdAt\": \"2026-01-15T09:40:00.000001Z\",\n      \"updatedAt\": \"2026-01-15T09:40:00.000001Z\"\n    }\n  ],\n  \"page\": 0,\n  \"size\": 20,\n  \"totalElements\": 1,\n  \"totalPages\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Project",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/projects/{{projectId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "projects", "{{projectId}}" ]
+            },
+            "description": "Returns the project with its owner summary. 200 on success, 404 if the project does not exist, 400 if the id is not a positive number."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/projects/{{projectId}}",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "projects", "{{projectId}}" ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [ { "key": "Content-Type", "value": "application/json" } ],
+              "body": "{\n  \"id\": 1,\n  \"name\": \"Website Relaunch\",\n  \"description\": \"Redesign and relaunch the company website\",\n  \"owner\": {\n    \"id\": 1,\n    \"name\": \"Ada King\"\n  },\n  \"createdAt\": \"2026-01-15T09:40:00.000001Z\",\n  \"updatedAt\": \"2026-01-15T09:40:00.000001Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Project",
+          "request": {
+            "method": "PUT",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Website Relaunch 2027\",\n  \"description\": \"Redesign, relaunch and migrate the company website\",\n  \"ownerId\": {{userId}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/projects/{{projectId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "projects", "{{projectId}}" ]
+            },
+            "description": "Replaces all fields of the project (name, description, ownerId); a null or missing description clears it, and the owner can be reassigned. Same validation as Create Project. 200 on success, 400 on validation errors, 404 if the project or the owner does not exist."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [ { "key": "Content-Type", "value": "application/json" } ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Website Relaunch 2027\",\n  \"description\": \"Redesign, relaunch and migrate the company website\",\n  \"ownerId\": {{userId}}\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/projects/{{projectId}}",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "projects", "{{projectId}}" ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [ { "key": "Content-Type", "value": "application/json" } ],
+              "body": "{\n  \"id\": 1,\n  \"name\": \"Website Relaunch 2027\",\n  \"description\": \"Redesign, relaunch and migrate the company website\",\n  \"owner\": {\n    \"id\": 1,\n    \"name\": \"Ada King\"\n  },\n  \"createdAt\": \"2026-01-15T09:40:00.000001Z\",\n  \"updatedAt\": \"2026-01-15T09:45:30.250000Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tasks",
+      "item": [
+        {
+          "name": "Create Task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"taskId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Design landing page\",\n  \"description\": \"Create the first draft of the new landing page\",\n  \"assigneeId\": {{userId}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/projects/{{projectId}}/tasks",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "projects", "{{projectId}}", "tasks" ]
+            },
+            "description": "Creates a task in the project given by the URL. title: required, max 200 characters. description: optional, max 5000 characters. assigneeId: optional positive JSON integer of an existing user; null or missing means unassigned. The body has no status: new tasks always start as TODO.\n\nReturns 201 with a relative Location header (/api/v1/tasks/{id}). 400 on validation errors or unknown fields, 404 if the project or the assignee does not exist. The test script stores the returned id in taskId."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [ { "key": "Content-Type", "value": "application/json" } ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Design landing page\",\n  \"description\": \"Create the first draft of the new landing page\",\n  \"assigneeId\": {{userId}}\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/projects/{{projectId}}/tasks",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "projects", "{{projectId}}", "tasks" ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                { "key": "Location", "value": "/api/v1/tasks/1" },
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"id\": 1,\n  \"title\": \"Design landing page\",\n  \"description\": \"Create the first draft of the new landing page\",\n  \"status\": \"TODO\",\n  \"project\": {\n    \"id\": 1,\n    \"name\": \"Website Relaunch 2027\"\n  },\n  \"assignee\": {\n    \"id\": 1,\n    \"name\": \"Ada King\"\n  },\n  \"createdAt\": \"2026-01-15T10:00:00.500000Z\",\n  \"updatedAt\": \"2026-01-15T10:00:00.500000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "List Project Tasks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/projects/{{projectId}}/tasks?page=0&size=20",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "projects", "{{projectId}}", "tasks" ],
+              "query": [
+                { "key": "status", "value": "TODO", "description": "Optional filter: TODO, IN_PROGRESS or DONE.", "disabled": true },
+                { "key": "assigneeId", "value": "{{userId}}", "description": "Optional filter: positive id of the assignee.", "disabled": true },
+                { "key": "page", "value": "0", "description": "Optional. Zero-based page number; missing or negative becomes 0." },
+                { "key": "size", "value": "20", "description": "Optional. Page size; missing or nonpositive becomes 20, values above 100 become 100." }
+              ]
+            },
+            "description": "Returns one page of the project's tasks, sorted by id ascending, optionally filtered by status and assignee (enable the disabled query parameters to filter). 200 with a page object, 404 if the project does not exist, 400 for an invalid status or a nonpositive assigneeId."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/projects/{{projectId}}/tasks?page=0&size=20",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "projects", "{{projectId}}", "tasks" ],
+                  "query": [
+                    { "key": "page", "value": "0" },
+                    { "key": "size", "value": "20" }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [ { "key": "Content-Type", "value": "application/json" } ],
+              "body": "{\n  \"content\": [\n    {\n      \"id\": 1,\n      \"title\": \"Design landing page\",\n      \"description\": \"Create the first draft of the new landing page\",\n      \"status\": \"TODO\",\n      \"project\": {\n        \"id\": 1,\n        \"name\": \"Website Relaunch 2027\"\n      },\n      \"assignee\": {\n        \"id\": 1,\n        \"name\": \"Ada King\"\n      },\n      \"createdAt\": \"2026-01-15T10:00:00.500000Z\",\n      \"updatedAt\": \"2026-01-15T10:00:00.500000Z\"\n    }\n  ],\n  \"page\": 0,\n  \"size\": 20,\n  \"totalElements\": 1,\n  \"totalPages\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Task",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "tasks", "{{taskId}}" ]
+            },
+            "description": "Returns the task with its project and assignee summaries (assignee is null when unassigned). 200 on success, 404 if the task does not exist, 400 if the id is not a positive number."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "tasks", "{{taskId}}" ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [ { "key": "Content-Type", "value": "application/json" } ],
+              "body": "{\n  \"id\": 1,\n  \"title\": \"Design landing page\",\n  \"description\": \"Create the first draft of the new landing page\",\n  \"status\": \"TODO\",\n  \"project\": {\n    \"id\": 1,\n    \"name\": \"Website Relaunch 2027\"\n  },\n  \"assignee\": {\n    \"id\": 1,\n    \"name\": \"Ada King\"\n  },\n  \"createdAt\": \"2026-01-15T10:00:00.500000Z\",\n  \"updatedAt\": \"2026-01-15T10:00:00.500000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Task",
+          "request": {
+            "method": "PUT",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Design landing page and hero section\",\n  \"description\": \"Create the landing page draft including the hero section\",\n  \"assigneeId\": {{userId}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "tasks", "{{taskId}}" ]
+            },
+            "description": "Replaces title, description and assignee of the task; a null or missing assigneeId unassigns it. The status and the project cannot be changed here. Same validation as Create Task. 200 on success, 400 on validation errors, 404 if the task or the assignee does not exist."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [ { "key": "Content-Type", "value": "application/json" } ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Design landing page and hero section\",\n  \"description\": \"Create the landing page draft including the hero section\",\n  \"assigneeId\": {{userId}}\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "tasks", "{{taskId}}" ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [ { "key": "Content-Type", "value": "application/json" } ],
+              "body": "{\n  \"id\": 1,\n  \"title\": \"Design landing page and hero section\",\n  \"description\": \"Create the landing page draft including the hero section\",\n  \"status\": \"TODO\",\n  \"project\": {\n    \"id\": 1,\n    \"name\": \"Website Relaunch 2027\"\n  },\n  \"assignee\": {\n    \"id\": 1,\n    \"name\": \"Ada King\"\n  },\n  \"createdAt\": \"2026-01-15T10:00:00.500000Z\",\n  \"updatedAt\": \"2026-01-15T10:05:42.100000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Task Status",
+          "request": {
+            "method": "PATCH",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tasks/{{taskId}}/status",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "tasks", "{{taskId}}", "status" ]
+            },
+            "description": "Changes the task status. status: required, exactly one of TODO, IN_PROGRESS, DONE; any transition is allowed. Setting the current status again changes nothing (updatedAt is kept). 200 on success, 400 for a missing or invalid status, 404 if the task does not exist."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [ { "key": "Content-Type", "value": "application/json" } ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/tasks/{{taskId}}/status",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "tasks", "{{taskId}}", "status" ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [ { "key": "Content-Type", "value": "application/json" } ],
+              "body": "{\n  \"id\": 1,\n  \"title\": \"Design landing page and hero section\",\n  \"description\": \"Create the landing page draft including the hero section\",\n  \"status\": \"IN_PROGRESS\",\n  \"project\": {\n    \"id\": 1,\n    \"name\": \"Website Relaunch 2027\"\n  },\n  \"assignee\": {\n    \"id\": 1,\n    \"name\": \"Ada King\"\n  },\n  \"createdAt\": \"2026-01-15T10:00:00.500000Z\",\n  \"updatedAt\": \"2026-01-15T10:10:03.900000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Task",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "tasks", "{{taskId}}" ]
+            },
+            "description": "Deletes the task. 204 with no body on success, 404 if the task does not exist. Once a project has no tasks it can be deleted, and once a user owns no projects and is assigned to no tasks it can be deleted."
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "tasks", "{{taskId}}" ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "body": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cleanup",
+      "item": [
+        {
+          "name": "Delete Project",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/projects/{{projectId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "projects", "{{projectId}}" ]
+            },
+            "description": "Deletes the project. 204 with no body on success, 404 if the project does not exist.\n\nThe delete is refused with 409 (\"Project cannot be deleted because it contains tasks\") while the project still has tasks."
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/projects/{{projectId}}",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "projects", "{{projectId}}" ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "api", "v1", "users", "{{userId}}" ]
+            },
+            "description": "Deletes the user. 204 with no body on success, 404 if the user does not exist.\n\nThe delete is refused with 409 while the user is still referenced: if the user owns projects (\"User cannot be deleted because it owns projects\") or is assigned to tasks (\"User cannot be deleted because it is assigned to tasks\")."
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+                  "host": [ "{{baseUrl}}" ],
+                  "path": [ "api", "v1", "users", "{{userId}}" ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "body": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
