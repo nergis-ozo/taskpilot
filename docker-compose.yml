@@ -16,6 +16,37 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
 
+    # Shows only that the server accepts TCP connections: mysqladmin ping exits 0
+    # even when access is denied, so it proves neither that the application user can
+    # log in nor that the application is ready. The image's first-run setup listens
+    # only on the socket, so a TCP ping also waits for that setup to finish.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  app:
+    build:
+      context: .
+    image: taskpilot-app:local
+    container_name: taskpilot-app
+    restart: unless-stopped
+
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/taskpilot_db
+      DB_USERNAME: taskpilot_user
+      DB_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}
+
+    # Localhost only: the API has no authentication.
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    depends_on:
+      mysql:
+        condition: service_healthy
+
 volumes:
   mysql-data:
     name: taskpilot-mysql-data
