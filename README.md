@@ -1,30 +1,68 @@
 # TaskPilot
 
-TaskPilot is a REST API for task management. It handles three domain entities:
-**User**, **Project** and **Task**.
+[![CI](https://github.com/nergis-ozo/taskpilot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nergis-ozo/taskpilot/actions/workflows/ci.yml?query=branch%3Amain)
 
-## 1. Overview and technology stack
+TaskPilot is an AI-assisted software development portfolio project: a Spring Boot REST API for **users**, **projects** and **tasks**, built with Claude Code under explicit project rules, guardrails and human approval.
 
-| Component | Version / detail | Source |
+## What This Project Demonstrates
+
+- **Governed AI-assisted workflow** – Claude Code works under the project rules in [`CLAUDE.md`](CLAUDE.md) (architecture, API, domain, database, testing, security and Git rules).
+- **Architecture guardrails in CI** – 12 ArchUnit rules enforce the layered architecture and run in every GitHub Actions build.
+- **Custom subagents and skills** – dedicated review and documentation subagents (`.claude/agents/`) and reusable workflow checklists (`.claude/skills/`).
+- **Tool permission rules** – `.claude/settings.json` allows read-only Git commands, asks before state-changing Git commands and denies destructive commands and `.env` access.
+- **Automated testing** – unit, web-slice, JPA, Testcontainers integration and architecture tests; the last verified local full build ran 665 test executions without failures.
+- **Human approval** – the developer approves every commit, every push and all significant decisions.
+
+## AI-Assisted Development Workflow
+
+Each development step follows the same sequence:
+
+1. **Planning** – The developer defines the step and its acceptance criteria. The agent inspects the relevant project files before changing anything and asks when domain rules are unclear or contradictory (`CLAUDE.md`, sections 6 and 11).
+2. **Refinement** – The plan is reviewed and refined with the developer before implementation. Significant architectural changes need developer approval.
+3. **Implementation** – The agent follows the checklists of the `spring-boot-rest-api` and `java-testing` skills.
+4. **Testing** – The agent runs the full build, `./mvnw clean verify`, including the ArchUnit checks, and reports the actual results.
+5. **Subagent review** – After the full build passes, the `security-reviewer` and `test-reviewer` subagents review the change.
+6. **Human approval** – The developer reviews the Git diff and approves each commit and each push. Final approval belongs to the developer.
+
+`CLAUDE.md` also requires developer approval for destructive database operations (section 7) and asks the agent not to invent business rules, to report missing or conflicting context, and to report incomplete work and risks (sections 6 and 11).
+
+### Architecture Violation Experiment
+
+To verify the CI guardrail, a temporary commit on a separate branch (`feature/ci-negative-architecture`) added a `TaskController` method that depended on `TaskRepository`. This violates the layer rules: controllers must not access repositories. The GitHub Actions CI pipeline failed on this commit, as intended. The experiment branch was then discarded and was not merged.
+
+### Custom Subagents
+
+Defined in `.claude/agents/`:
+
+| Name | Role | Tools |
 |---|---|---|
-| Java | 21 | `pom.xml` (`java.version`) |
-| Spring Boot | 4.1.3 (`spring-boot-starter-parent`) | `pom.xml` |
-| Web | Spring Web MVC, Bean Validation | `pom.xml` |
-| Persistence | Spring Data JPA / Hibernate (`ddl-auto: validate`, `open-in-view: false`, JDBC time zone UTC) | `pom.xml`, `application.yml` |
-| Schema migrations | Flyway with `flyway-mysql`, scripts in `src/main/resources/db/migration` (`V1__create_users`, `V2__create_projects`, `V3__create_tasks`) | `pom.xml` |
-| Database | MySQL 8.4 (`mysql:8.4` image), MySQL Connector/J | `docker-compose.yml`, `pom.xml` |
-| Build | Maven Wrapper 3.3.4, Maven 3.10.2 (distribution SHA-256 pinned) | `.mvn/wrapper/maven-wrapper.properties` |
-| Tests | JUnit Jupiter, Mockito (Spring Boot-managed), Testcontainers (MySQL), ArchUnit 1.5.1 | `pom.xml` |
-| Container | Docker multi-stage image (Eclipse Temurin 21), Docker Compose | `Dockerfile`, `docker-compose.yml` |
-| CI | GitHub Actions | `.github/workflows/ci.yml` |
+| `security-reviewer` | Reviews validation, uniqueness handling, exception handling, sensitive-data exposure and logging after the full build passes | Read, Grep, Glob |
+| `test-reviewer` | Reviews acceptance-criteria coverage, positive and negative scenarios, edge cases, concurrency and regression risks after the full build passes | Read, Grep, Glob |
+| `documentation-writer` | Writes and updates this README from the actual code and configuration | Read, Grep, Glob, Write, Edit |
+| `postman-collection-writer` | Writes and updates the Postman collection from the actual controllers and DTOs | Read, Grep, Glob, Write, Edit |
 
-Other runtime behaviour set in `application.yml`:
+- `security-reviewer` and `test-reviewer` are read-only, and this is **technically enforced** by their configured tool list: they have no Write or Edit tool.
+- `documentation-writer` and `postman-collection-writer` have Write and Edit. Their single-file ownership (`README.md`, respectively `postman/TaskPilot.postman_collection.json`) is **instruction-based**: it is defined in their agent prompts, not enforced by the tool configuration.
+- None of the subagents has a shell tool, so none has shell or Git access.
 
-- Unknown JSON properties in request bodies are rejected (`fail-on-unknown-properties: true`).
-- API messages, including validation messages, are always English (fixed locale `en`).
-- Hibernate JDBC error messages are not logged at WARN, because they can contain rejected values.
+### Custom Skills
 
-## 2. Architecture and project structure
+Defined in `.claude/skills/`:
+
+- `spring-boot-rest-api` – workflow and checklist for adding or changing a REST resource (contract table, record DTOs with Bean Validation, mapper, transactional service, thin controller, fetching, errors, pagination, architecture checks).
+- `java-testing` – workflow and checklist for JUnit Jupiter, Mockito, web and database slice and Testcontainers tests (scenario matrix, assertion quality, safe database cleanup, RED/GREEN, regression comparison, negative verification).
+
+### Tool Permissions
+
+`.claude/settings.json` defines the rules for both Bash and PowerShell:
+
+- **Allowed without asking:** read-only Git commands such as `git status`, `git diff --name-only`, `git log --oneline -5`.
+- **Ask first:** `git add`, `git commit`, `git push`, `git reset`, `git rm`, `git mv`.
+- **Denied:** reading or editing `.env` files; force or destructive pushes and pushes to `main`; amending or skipping hooks on commits; hard reset, restore, checkout, clean, rebase and branch deletion; `docker compose down -v`, Docker volume/system prune; direct `mysql` access, including through `docker compose exec mysql`.
+
+These are pattern-based permission rules that act as guardrails, not absolute guarantees.
+
+## Architecture
 
 TaskPilot follows a layered architecture (see `CLAUDE.md`, section 3):
 
@@ -69,7 +107,63 @@ src/main/resources/
 11. Controllers do not depend on `domain`, `repository`, `mapper`, `jakarta.persistence`, `org.springframework.data` or `org.springframework.jdbc`.
 12. `@Controller`-annotated classes reside in `controller`.
 
-## 3. Prerequisites and environment variables
+## Testing and CI
+
+Run the full build with all tests and the architecture checks:
+
+```bash
+./mvnw clean verify        # Windows: mvnw.cmd clean verify
+```
+
+Docker must be running: database tests start a `mysql:8.4` container through Testcontainers (`TestcontainersConfiguration`, `@ServiceConnection`), so they do not need `DB_*` variables.
+
+Test suites under `src/test/java/com/taskpilot/`:
+
+- `service/` – unit tests with JUnit Jupiter and Mockito, plus paging and query-count tests.
+- `controller/` – web-slice tests for the three controllers.
+- `repository/`, `domain/` – JPA and entity mapping/persistence tests.
+- `integration/` – end-to-end API tests against MySQL, including email-uniqueness concurrency tests.
+- `exception/`, `dto/` – error handling, page response and deserializer tests.
+- `architecture/` – the ArchUnit rules described above.
+- Root package – application context, database schema and strict Jackson mode tests.
+
+### Results
+
+Last verified local full build: 665 test executions, 0 failures, 0 errors, 0 skipped, including 12 ArchUnit architecture checks.
+
+The number counts test executions as reported by the build, not test methods: each case of a parameterized test and each repetition is counted separately, so the number is higher than the number of test methods.
+
+### GitHub Actions
+
+`.github/workflows/ci.yml` runs on pushes to `main` and `feature/**` and on pull requests to `main`:
+
+- Runs on `ubuntu-24.04` with Temurin JDK 21 and the Maven cache, using pinned action commit SHAs, `contents: read` permissions and a 20-minute timeout.
+- Removes cached Maven distributions so that the wrapper re-checks the distribution SHA-256.
+- Runs `./mvnw --batch-mode --no-transfer-progress --strict-checksums clean verify`, which includes the ArchUnit architecture checks.
+- Uploads `target/surefire-reports/` as an artifact (kept 7 days) when the build fails.
+
+## Technology Stack
+
+| Component | Version / detail | Source |
+|---|---|---|
+| Java | 21 | `pom.xml` (`java.version`) |
+| Spring Boot | 4.1.3 (`spring-boot-starter-parent`) | `pom.xml` |
+| Web | Spring Web MVC, Bean Validation | `pom.xml` |
+| Persistence | Spring Data JPA / Hibernate (`ddl-auto: validate`, `open-in-view: false`, JDBC time zone UTC) | `pom.xml`, `application.yml` |
+| Schema migrations | Flyway with `flyway-mysql`, scripts in `src/main/resources/db/migration` (`V1__create_users`, `V2__create_projects`, `V3__create_tasks`) | `pom.xml` |
+| Database | MySQL 8.4 (`mysql:8.4` image), MySQL Connector/J | `docker-compose.yml`, `pom.xml` |
+| Build | Maven Wrapper 3.3.4, Maven 3.10.2 (distribution SHA-256 pinned) | `.mvn/wrapper/maven-wrapper.properties` |
+| Tests | JUnit Jupiter, Mockito (Spring Boot-managed), Testcontainers (MySQL), ArchUnit 1.5.1 | `pom.xml` |
+| Container | Docker multi-stage image (Eclipse Temurin 21), Docker Compose | `Dockerfile`, `docker-compose.yml` |
+| CI | GitHub Actions | `.github/workflows/ci.yml` |
+
+Other runtime behaviour set in `application.yml`:
+
+- Unknown JSON properties in request bodies are rejected (`fail-on-unknown-properties: true`).
+- API messages, including validation messages, are always English (fixed locale `en`).
+- Hibernate JDBC error messages are not logged at WARN, because they can contain rejected values.
+
+## Prerequisites and Environment Variables
 
 Prerequisites:
 
@@ -93,7 +187,7 @@ Docker Compose variables (supplied through a local, uncommitted `.env` file; `.e
 
 Never commit credentials. Do not put secret values in this README, in `application.yml` or in `docker-compose.yml`.
 
-## 4. Startup
+## Startup
 
 ### Docker Compose (database and application)
 
@@ -126,9 +220,9 @@ The `Dockerfile` is a multi-stage build. The build stage (`eclipse-temurin:21-jd
 
 Flyway applies the migrations at startup, and Hibernate then validates the schema (`ddl-auto: validate`).
 
-## 5. API endpoint summary
+## API Endpoint Summary
 
-Base path: `/api/v1`. Request and response bodies are JSON. A Postman collection is available at [`postman/TaskPilot.postman_collection.json`](postman/TaskPilot.postman_collection.json).
+Base path: `/api/v1`. Request and response bodies are JSON. A Postman collection is available for manual exploration at [`postman/TaskPilot.postman_collection.json`](postman/TaskPilot.postman_collection.json).
 
 ### Users
 
@@ -207,50 +301,7 @@ Response shape (`PageResponse`): `content`, `page`, `size`, `totalElements`, `to
 
 Other status codes raised by Spring MVC (for example 405 for an unsupported method) are also returned as problem responses.
 
-## 6. Testing and CI/CD
+## Scope and Limitations
 
-Run the full build with all tests and the architecture checks:
-
-```bash
-./mvnw clean verify        # Windows: mvnw.cmd clean verify
-```
-
-Docker must be running: database tests start a `mysql:8.4` container through Testcontainers (`TestcontainersConfiguration`, `@ServiceConnection`), so they do not need `DB_*` variables.
-
-Test suites under `src/test/java/com/taskpilot/`:
-
-- `service/` – unit tests with JUnit Jupiter and Mockito, plus paging and query-count tests.
-- `controller/` – web-slice tests for the three controllers.
-- `repository/`, `domain/` – JPA and entity mapping/persistence tests.
-- `integration/` – end-to-end API tests against MySQL, including email-uniqueness concurrency tests.
-- `exception/`, `dto/` – error handling, page response and deserializer tests.
-- `architecture/` – the ArchUnit rules described above.
-- Root package – application context, database schema and strict Jackson mode tests.
-
-### GitHub Actions
-
-`.github/workflows/ci.yml` runs on pushes to `main` and `feature/**` and on pull requests to `main`:
-
-- Runs on `ubuntu-24.04` with Temurin JDK 21 and the Maven cache, using pinned action commit SHAs, `contents: read` permissions and a 20-minute timeout.
-- Removes cached Maven distributions so that the wrapper re-checks the distribution SHA-256.
-- Runs `./mvnw --batch-mode --no-transfer-progress --strict-checksums clean verify`.
-- Uploads `target/surefire-reports/` as an artifact (kept 7 days) when the build fails.
-
-## 7. AI-assisted development workflow
-
-TaskPilot is developed with an AI coding agent (Claude Code) under explicit project rules:
-
-- **`CLAUDE.md`** – project instructions: architecture, coding, API, domain, database, testing, security and Git rules. The agent must inspect files before changing them, not invent business rules, run relevant tests, report actual results and risks, and leave final approval to the developer.
-- **Skills** (`.claude/skills/`):
-  - `spring-boot-rest-api` – workflow and checklist for adding or changing a REST resource.
-  - `java-testing` – workflow and checklist for JUnit Jupiter, Mockito, slice and Testcontainers tests.
-- **Subagents** (`.claude/agents/`):
-  - `security-reviewer` – read-only review of validation, uniqueness, exception handling, data exposure and logging.
-  - `test-reviewer` – read-only review of acceptance-criteria coverage, scenarios, edge cases and regressions.
-  - `documentation-writer` – maintains this README; may modify only `README.md`.
-  - `postman-collection-writer` – maintains the Postman collection; may modify only `postman/TaskPilot.postman_collection.json`.
-- **Tool permissions** (`.claude/settings.json`):
-  - Allowed without asking: read-only Git commands such as `git status`, `git diff --name-only`, `git log --oneline -5`.
-  - Ask first: `git add`, `git commit`, `git push`, `git reset`, `git rm`, `git mv`.
-  - Denied: reading or editing `.env` files; force or destructive pushes and pushes to `main`; amending or skipping hooks on commits; hard reset, restore, checkout, clean, rebase and branch deletion; `docker compose down -v`, Docker volume/system prune; direct `mysql` access, including through `docker compose exec mysql`.
-- **Developer approvals** – the developer approves significant architectural changes, destructive database operations, and each commit and push (`CLAUDE.md`, sections 7, 10 and 11). The agent reviews the Git diff before completion.
+- **Authentication and authorization** are intentionally outside the project scope. The API has no authentication; the Docker Compose ports are therefore bound to localhost only.
+- **Production deployment** is outside the project scope. Docker Compose is intended for local development.
